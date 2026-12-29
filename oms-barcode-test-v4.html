@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ominat Tindahan AI — Sari-Sari Store Manager</title>
+  <!-- Inline SVG Favicon for cross-device browser tabs & bookmarks -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f59e0b'/%3E%3Cpath d='M16 30L32 16l16 14v18a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V30z' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M26 50V36h12v14' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f59e0b'/%3E%3Cpath d='M16 30L32 16l16 14v18a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V30z' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M26 50V36h12v14' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              slate: '#0f172a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tab-hidden { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Print / PDF Receipt Styling */
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 16px;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24">
+
+  <!-- PIN Lock Modal / Screen -->
+  <div id="pin-gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-6 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center">
+      <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-amber-500 shadow">
+        <img data-brand-logo alt="Ominat Tindahan AI Logo" class="h-full w-full object-cover" />
+      </div>
+      <h1 class="text-xl font-bold tracking-tight">Ominat Tindahan AI</h1>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Family PIN required to open store prices &amp; sales</p>
+
+      <div class="mt-5">
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="8"
+          onkeydown="if(event.key==='Enter') unlockWithPin()"
+          placeholder="Enter PIN"
+          class="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-center text-lg font-semibold tracking-[0.2em] focus:border-amber-500 focus:outline-none"
+        />
+        <p id="pin-error" class="mt-2 hidden text-xs font-medium text-rose-500">Incorrect PIN. Try again.</p>
+      </div>
+
+      <button
+        id="pin-unlock-btn"
+        onclick="unlockWithPin()"
+        class="mt-4 w-full rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] py-3 text-sm font-semibold text-white transition"
+      >
+        Unlock Store
+      </button>
+
+      <button
+        id="biometric-unlock-btn"
+        type="button"
+        onclick="unlockWithBiometric()"
+        class="mt-2 hidden w-full rounded-2xl border border-amber-400/70 bg-amber-50/70 dark:bg-amber-950/30 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100/70"
+      >
+        Unlock with Face / Fingerprint
+      </button>
+
+      <p class="mt-4 text-[11px] text-slate-400">
+        Stays unlocked on refresh. Auto-locks after inactivity or logout.
+      </p>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-2.5 no-print">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-amber-500 shadow-sm">
+          <img data-brand-logo alt="Ominat Tindahan AI Logo" class="h-full w-full object-cover" />
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold leading-tight truncate">Ominat Tindahan AI</h1>
+          <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
+            <span id="sync-badge" class="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 max-w-[112px] truncate">
+              Local Mode
+            </span>
+            <span id="day-badge" class="hidden sm:inline text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button
+          onclick="lockAppNow()"
+          title="Logout / Lock PIN"
+          aria-label="Logout"
+          class="flex h-8 w-8 items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 hover:bg-rose-100"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </button>
+        <button
+          onclick="openSettingsModal()"
+          title="Settings &amp; Sync"
+          class="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"></path>
+          </svg>
+        </button>
+        <button
+          onclick="toggleDarkMode()"
+          title="Toggle Dark Mode"
+          class="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+        >
+          <span id="theme-icon">&#9790;</span>
+        </button>
+        <button
+          onclick="openItemModal()"
+          class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm whitespace-nowrap"
+        >
+          + Add
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content (Responsive: mobile single-col -> tablet/laptop 2-col -> desktop 3-col) -->
+  <main class="mx-auto max-w-5xl px-4 pt-4">
+
+    <!-- TAB 1: STORE PRICES -->
+    <section id="tab-prices" class="space-y-4">
+      <div class="relative max-w-2xl">
+        <input
+          id="search-input"
+          type="text"
+          oninput="renderInventory()"
+          placeholder="Search Bioderm, Pancit Canton, Kopiko..."
+          class="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm shadow-sm focus:border-amber-500 focus:outline-none"
+        />
+      </div>
+
+      <!-- Category Pills -->
+      <div id="category-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Count & Share/Backup/Delete All Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span id="itemCountLabel" class="font-medium">0 items stored</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            onclick="exportPriceListPDF()"
+            class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Export PDF
+          </button>
+          <button
+            onclick="exportJSONBackup()"
+            class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Export JSON
+          </button>
+          <label class="cursor-pointer rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+            Import JSON
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importJSONBackup(event)" />
+          </label>
+          <button
+            onclick="deleteAllItems()"
+            class="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50"
+          >
+            Delete All
+          </button>
+        </div>
+      </div>
+
+      <!-- Inventory Grid -->
+      <div id="inventory-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- TAB 2: AI CAMERA (Single Item + Bulk List/PDF) -->
+    <section id="tab-camera" class="tab-hidden space-y-4 max-w-2xl mx-auto">
+      <div class="grid grid-cols-2 gap-2 rounded-2xl bg-slate-200/70 dark:bg-slate-800 p-1">
+        <button
+          id="mode-single-btn"
+          onclick="setScanMode('single')"
+          class="rounded-xl bg-white dark:bg-slate-900 py-2 text-xs font-semibold shadow-sm"
+        >
+          Single-Item Scan
+        </button>
+        <button
+          id="mode-bulk-btn"
+          onclick="setScanMode('bulk')"
+          class="rounded-xl py-2 text-xs font-semibold text-slate-600 dark:text-slate-300"
+        >
+          Bulk List / PDF
+        </button>
+      </div>
+
+      <!-- Mode 1: Single Item -->
+      <div id="scan-single-panel" class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold">Single-Item Price Scanner</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Match one product to your store list &amp; basket.</p>
+          </div>
+          <button
+            onclick="toggleCamera()"
+            class="shrink-0 whitespace-nowrap rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-[11px] font-semibold text-white"
+          >
+            Camera
+          </button>
+        </div>
+
+        <video id="camera-video" autoplay playsinline class="hidden w-full rounded-2xl bg-black aspect-video object-cover"></video>
+        <canvas id="camera-canvas" class="hidden"></canvas>
+
+        <div class="space-y-2">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="single-hint-input"
+              type="text"
+              placeholder="Optional item name or barcode"
+              class="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs"
+            />
+            <button
+              onclick="runSingleScan()"
+              class="shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap"
+            >
+              Scan Now
+            </button>
+          </div>
+          <button
+            type="button"
+            onclick="toggleBarcodeScan()"
+            id="barcode-scan-btn"
+            class="w-full rounded-xl border border-amber-400/70 bg-amber-50/70 dark:bg-amber-950/30 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-950/50"
+          >
+            Scan Barcode
+          </button>
+        </div>
+
+        <div id="single-scan-result" class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-600 dark:text-slate-300">
+          No scan yet. Tap <strong>Scan Now</strong> or pick a match.
+        </div>
+      </div>
+
+      <!-- Mode 2: Bulk Price List / Receipt Importer -->
+      <div id="scan-bulk-panel" class="tab-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold">Bulk Price List / Receipt Importer</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Upload a price sheet photo, screenshot, or PDF — or paste lines like <code>Bioderm Soap - 22</code>.
+          </p>
+        </div>
+
+        <label class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 text-center hover:border-amber-500">
+          <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">Choose Image or PDF</span>
+          <span class="mt-1 text-[11px] text-slate-400">JPG, PNG, WEBP, or PDF</span>
+          <input id="bulk-file-input" type="file" accept="image/*,.pdf,application/pdf" class="hidden" onchange="handleBulkFile(event)" />
+        </label>
+
+        <textarea
+          id="bulk-text-input"
+          rows="4"
+          placeholder="Paste item lines here (e.g.&#10;Lucky Me Pancit Canton | 18 | Noodles&#10;Bear Brand 33g | 14 | Drinks)"
+          class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs"
+        ></textarea>
+
+        <div class="flex gap-2">
+          <button
+            onclick="parseBulkTextFallback()"
+            class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-xs font-semibold"
+          >
+            Extract Lines (Local)
+          </button>
+          <button
+            onclick="parseBulkWithGemini()"
+            class="flex-1 rounded-xl bg-amber-500 hover:bg-amber-400 py-2 text-xs font-semibold text-white"
+          >
+            Extract with Gemini AI
+          </button>
+        </div>
+
+        <div id="bulk-review-area" class="hidden space-y-2 pt-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">Review Checklist</span>
+            <button
+              onclick="saveBulkReviewItems()"
+              class="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Confirm &amp; Save All
+            </button>
+          </div>
+          <div id="bulk-review-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SUKLI / BASKET + STACKING DAILY SALES LOG -->
+    <section id="tab-basket" class="tab-hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Sukli / Basket Calculator</h2>
+            <button onclick="clearBasket()" class="text-xs font-semibold text-rose-500 hover:underline">
+              Clear All
+            </button>
+          </div>
+
+          <div id="basket-items" class="space-y-2"></div>
+
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-500 dark:text-slate-400">Total Bill</span>
+              <span id="basket-total" class="text-xl font-extrabold text-amber-500">&#8369;0.00</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Cash Received (&#8369;)</label>
+              <input
+                id="cash-received"
+                type="number"
+                min="0"
+                step="0.01"
+                oninput="calculateSukli()"
+                placeholder="0.00"
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-base font-semibold"
+              />
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="setCash(20)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 text-xs font-bold">&#8369;20</button>
+              <button onclick="setCash(50)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 text-xs font-bold">&#8369;50</button>
+              <button onclick="setCash(100)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 text-xs font-bold">&#8369;100</button>
+              <button onclick="setCash(500)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 text-xs font-bold">&#8369;500</button>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
+              <span class="text-sm font-semibold">Sukli (Change)</span>
+              <span id="sukli-change" class="text-xl font-extrabold text-emerald-500">&#8369;0.00</span>
+            </div>
+          </div>
+
+          <button
+            onclick="recordSaleToLog()"
+            class="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-500 py-3 text-sm font-bold text-white shadow"
+          >
+            Complete Sale &amp; Stack to Daily Log
+          </button>
+        </div>
+
+        <!-- Stacking Daily Sales Log -->
+        <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold">Today's Sales Log</h3>
+              <p id="sales-day-label" class="text-xs text-slate-500 dark:text-slate-400">December 28, 2026</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                onclick="exportSalesPDF()"
+                class="rounded-xl bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Export PDF
+              </button>
+              <button
+                onclick="requestPinResetDay()"
+                class="rounded-xl border border-rose-300 dark:border-rose-800 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"
+              >
+                Reset Day
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5">
+            <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              Running Daily Total (<span id="sales-count">0</span> sales)
+            </span>
+            <span id="daily-sales-total" class="text-base font-extrabold text-emerald-700 dark:text-emerald-300">&#8369;0.00</span>
+          </div>
+
+          <div id="sales-log-list" class="space-y-2 max-h-[60vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur no-print">
+    <div class="mx-auto grid max-w-5xl grid-cols-3">
+      <button id="nav-prices" onclick="switchTab('prices')" class="flex flex-col items-center py-2.5 text-xs font-semibold text-amber-500">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"></path>
+        </svg>
+        <span class="mt-1">Store Prices</span>
+      </button>
+      <button id="nav-camera" onclick="switchTab('camera')" class="flex flex-col items-center py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="4"></circle>
+        </svg>
+        <span class="mt-1">AI Camera</span>
+      </button>
+      <button id="nav-basket" onclick="switchTab('basket')" class="relative flex flex-col items-center py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"></circle>
+          <circle cx="20" cy="21" r="1"></circle>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        <span class="mt-1">Sukli / Basket</span>
+        <span id="basketBadge" class="hidden absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Add / Edit Item Modal -->
+  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xl">
+      <h3 id="item-modal-title" class="text-base font-bold">Add Item</h3>
+      <input type="hidden" id="edit-item-id" />
+      <input id="item-name" type="text" placeholder="Item name (e.g., Bioderm Soap)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+      <input id="item-price" type="number" step="0.01" min="0" placeholder="Price in PHP (e.g., 22.00)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+      <input id="item-category" type="text" placeholder="Category (e.g., Soap & Hygiene)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+            <div class="flex gap-2">
+        <input id="item-barcode" type="text" inputmode="numeric" placeholder="Optional barcode (e.g., 4800016...)" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+        <button type="button" onclick="scanBarcodeForModal()" class="shrink-0 rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">Scan</button>
+      </div>
+      <div id="modal-barcode-camera-wrap" class="hidden space-y-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-2">
+        <video id="modal-barcode-video" autoplay playsinline class="w-full rounded-xl bg-black aspect-video object-cover"></video>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+          <span id="modal-barcode-status">Point camera at barcode...</span>
+          <button type="button" onclick="stopModalBarcodeScan()" class="font-semibold text-rose-500">Stop</button>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeItemModal()" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-sm font-semibold">Cancel</button>
+        <button onclick="saveItemFromModal()" class="flex-1 rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xl max-h-[88vh] overflow-y-auto">
+      <h3 class="text-base font-bold">Store Settings</h3>
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Custom Logo &amp; Favicon Image</label>
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer flex-1 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-center hover:border-amber-500">
+            Upload Logo Image
+            <input type="file" accept="image/*" class="hidden" onchange="handleBrandLogoUpload(event)" />
+          </label>
+          <button type="button" onclick="resetBrandLogo()" class="rounded-xl border border-slate-300 dark:border-slate-700 px-2.5 py-2 text-xs font-medium">Reset</button>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Family PIN</label>
+        <input id="settings-pin" type="text" maxlength="8" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Auto-Lock Timeout (minutes of inactivity)</label>
+        <input id="settings-lock-mins" type="number" min="1" max="1440" value="30" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Gemini API Key (for AI Camera)</label>
+        <div class="flex gap-2">
+          <input id="settings-gemini-key" type="password" placeholder="Ominat Gemini Key (AIza...)" class="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+          <button type="button" onclick="pasteGeminiKey()" class="shrink-0 rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">Paste</button>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-500 mb-1">Firebase Firestore REST Project ID (Optional Sync)</label>
+        <input id="settings-firebase-project" type="text" placeholder="your-project-id" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+      </div>
+      <div class="pt-1 space-y-1.5">
+        <div class="flex gap-2">
+          <button
+            id="biometric-enable-btn"
+            type="button"
+            onclick="registerBiometric()"
+            class="flex-1 rounded-xl border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/30 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Enable Face / Fingerprint
+          </button>
+          <button
+            id="biometric-disable-btn"
+            type="button"
+            onclick="disableBiometric()"
+            class="hidden shrink-0 rounded-xl border border-rose-300 dark:border-rose-800 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400"
+          >
+            Disable
+          </button>
+        </div>
+        <p id="biometric-status" class="text-[11px] text-slate-400 text-center"></p>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" onclick="closeSettingsModal(); lockAppNow();" class="rounded-xl border border-rose-300 dark:border-rose-800 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400">Logout</button>
+        <button onclick="closeSettingsModal()" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-sm font-semibold">Close</button>
+        <button onclick="saveSettings()" class="flex-1 rounded-xl bg-amber-500 py-2 text-sm font-semibold text-white">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print / PDF Export Container -->
+  <div id="print-area" class="hidden"></div>
+
+  <script>
+    const DEFAULT_ITEMS = [
+      { id: '1', name: 'Bioderm Coolness Soap', price: 22, category: 'Soap & Hygiene' },
+      { id: '2', name: 'Lucky Me Pancit Canton', price: 18, category: 'Noodles' },
+      { id: '3', name: 'Bear Brand Fortified Powder', price: 14, category: 'Drinks' },
+      { id: '4', name: 'Kopiko Black 3-in-1', price: 12, category: 'Drinks' },
+      { id: '5', name: 'Safeguard White Soap', price: 24, category: 'Soap & Hygiene' },
+      { id: '6', name: 'Century Tuna Flakes', price: 38, category: 'Canned Goods' },
+      { id: '7', name: 'Silver Swan Soy Sauce', price: 15, category: 'Condiments' },
+      { id: '8', name: 'SkyFlakes Crackers', price: 9, category: 'Snacks' },
+      { id: '9', name: 'Coke Mismo', price: 20, category: 'Drinks' },
+      { id: '10', name: 'Tide Powder Sachet', price: 11, category: 'Soap & Hygiene' }
+    ];
+
+    const STORAGE_KEYS = {
+      items: 'ominat_items_v1',
+      basket: 'ominat_basket_v1',
+      sales: 'ominat_sales_v1',
+      salesDay: 'ominat_sales_day_v1',
+      pin: 'ominat_pin_v1',
+      geminiKey: 'ominat_gemini_key_v1',
+      firebaseProject: 'ominat_firebase_project_v1',
+      theme: 'ominat_theme_v1',
+      lastActive: 'ominat_last_active_v1',
+      lockMins: 'ominat_lock_mins_v1',
+      brandLogo: 'ominat_brand_logo_v1'
+    };
+
+    let items = [];
+    let basket = [];
+    let salesLog = [];
+    let selectedCategory = 'All';
+    let bulkDraftItems = [];
+    let bulkUploadedFile = null;
+    let cameraStream = null;
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatReadableDate(date = new Date()) {
+      return date.toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
+    function formatReadableTime(date = new Date()) {
+      return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+    }
+
+    function formatPeso(n) {
+      return '₱' + Number(n || 0).toFixed(2);
+    }
+
+    function loadState() {
+      const savedItems = localStorage.getItem(STORAGE_KEYS.items);
+      if (savedItems) {
+        try {
+          items = JSON.parse(savedItems);
+        } catch {
+          items = [...DEFAULT_ITEMS];
+        }
+      } else {
+        items = [...DEFAULT_ITEMS];
+        localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(items));
+      }
+
+      try {
+        basket = JSON.parse(localStorage.getItem(STORAGE_KEYS.basket) || '[]');
+      } catch {
+        basket = [];
+      }
+
+      checkDailyAutoReset();
+    }
+
+    function checkDailyAutoReset() {
+      const todayKey = getTodayKey();
+      const savedDay = localStorage.getItem(STORAGE_KEYS.salesDay);
+      if (savedDay !== todayKey) {
+        salesLog = [];
+        localStorage.setItem(STORAGE_KEYS.salesDay, todayKey);
+        localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(salesLog));
+      } else {
+        try {
+          salesLog = JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || '[]');
+        } catch {
+          salesLog = [];
+        }
+      }
+      const readable = formatReadableDate();
+      document.getElementById('day-badge').textContent = readable;
+      document.getElementById('sales-day-label').textContent = readable;
+    }
+
+    function saveItems() {
+      localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(items));
+    }
+
+    function saveBasket() {
+      localStorage.setItem(STORAGE_KEYS.basket, JSON.stringify(basket));
+    }
+
+    function saveSalesLog() {
+      localStorage.setItem(STORAGE_KEYS.salesDay, getTodayKey());
+      localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(salesLog));
+    }
+
+    function getFamilyPin() {
+      return localStorage.getItem(STORAGE_KEYS.pin) || '1234';
+    }
+
+    function getLockTimeoutMs() {
+      const mins = parseInt(localStorage.getItem(STORAGE_KEYS.lockMins) || '30', 10);
+      return (isNaN(mins) || mins < 1 ? 30 : mins) * 60 * 1000;
+    }
+
+    let sessionUnlocked = false;
+
+    function markActive() {
+      if (sessionUnlocked) {
+        localStorage.setItem(STORAGE_KEYS.lastActive, String(Date.now()));
+      }
+    }
+
+    function checkPinOnLoad() {
+      const last = parseInt(localStorage.getItem(STORAGE_KEYS.lastActive) || '0', 10);
+      if (last && (Date.now() - last) < getLockTimeoutMs()) {
+        sessionUnlocked = true;
+        markActive();
+        document.getElementById('pin-gate').classList.add('hidden');
+      } else {
+        sessionUnlocked = false;
+        const input = document.getElementById('pin-input');
+        if (input) input.value = '';
+        document.getElementById('pin-gate').classList.remove('hidden');
+      }
+    }
+
+    function lockAppNow() {
+      sessionUnlocked = false;
+      localStorage.removeItem(STORAGE_KEYS.lastActive);
+      const input = document.getElementById('pin-input');
+      if (input) input.value = '';
+      document.getElementById('pin-error').classList.add('hidden');
+      document.getElementById('pin-gate').classList.remove('hidden');
+    }
+
+    const DEFAULT_LOGO_DATA_URI = "data:image/svg+xml,<svg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'><defs><linearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'><stop%20offset='0%'%20stop-color='%23f59e0b'/><stop%20offset='100%'%20stop-color='%2310b981'/></linearGradient></defs><rect%20width='64'%20height='64'%20rx='16'%20fill='url(%23g)'/><text%20x='32'%20y='41'%20text-anchor='middle'%20font-family='Arial,sans-serif'%20font-size='26'%20font-weight='800'%20fill='%23ffffff'>OT</text></svg>";
+
+    function applyBrandLogo(dataUrl) {
+      const finalUrl = dataUrl || DEFAULT_LOGO_DATA_URI;
+      document.querySelectorAll('img[data-brand-logo]').forEach(img => {
+        img.src = finalUrl;
+      });
+      document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(link => {
+        link.href = finalUrl;
+      });
+    }
+
+    function handleBrandLogoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        if (!result.startsWith('data:image/')) return alert('Please choose a valid image file.');
+        try {
+          localStorage.setItem(STORAGE_KEYS.brandLogo, result);
+          applyBrandLogo(result);
+          alert('Logo and favicon updated.');
+        } catch {
+          alert('Image is too large for browser storage. Try a smaller PNG/JPG.');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetBrandLogo() {
+      localStorage.removeItem(STORAGE_KEYS.brandLogo);
+      applyBrandLogo(DEFAULT_LOGO_DATA_URI);
+      alert('Reset logo to default.');
+    }
+
+    function unlockWithPin() {
+      const val = document.getElementById('pin-input').value.trim();
+      if (val === getFamilyPin()) {
+        sessionUnlocked = true;
+        markActive();
+        document.getElementById('pin-gate').classList.add('hidden');
+        document.getElementById('pin-error').classList.add('hidden');
+      } else {
+        document.getElementById('pin-error').classList.remove('hidden');
+      }
+    }
+
+
+    const BIOMETRIC_CRED_KEY = 'ominat_biometric_cred_id';
+    let biometricHardwareSupported = false;
+
+    async function pasteGeminiKey() {
+      const input = document.getElementById('settings-gemini-key');
+      if (!input) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = (await navigator.clipboard.readText()).trim();
+          if (text) {
+            input.value = text;
+            return;
+          }
+        }
+      } catch {
+        // Fall back to prompt if clipboard read is blocked
+      }
+      const manual = prompt('Paste your Gemini API key here:');
+      if (manual) input.value = manual.trim();
+    }
+
+    async function checkBiometricAvailability() {
+      if (!window.PublicKeyCredential || typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') {
+        biometricHardwareSupported = false;
+      } else {
+        try {
+          biometricHardwareSupported = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        } catch {
+          biometricHardwareSupported = false;
+        }
+      }
+      updateBiometricUI();
+    }
+
+    function updateBiometricUI() {
+      const credId = localStorage.getItem(BIOMETRIC_CRED_KEY);
+      const unlockBtn = document.getElementById('biometric-unlock-btn');
+      const enableBtn = document.getElementById('biometric-enable-btn');
+      const disableBtn = document.getElementById('biometric-disable-btn');
+      const statusEl = document.getElementById('biometric-status');
+
+      if (unlockBtn) {
+        unlockBtn.classList.toggle('hidden', !(biometricHardwareSupported && credId));
+      }
+      if (enableBtn) {
+        enableBtn.disabled = !biometricHardwareSupported;
+        enableBtn.textContent = biometricHardwareSupported
+          ? (credId ? 'Re-register Face / Fingerprint' : 'Enable Face / Fingerprint')
+          : 'Biometrics Unavailable';
+      }
+      if (disableBtn) {
+        disableBtn.classList.toggle('hidden', !credId);
+      }
+      if (statusEl) {
+        if (!biometricHardwareSupported) {
+          statusEl.textContent = 'No Face ID / fingerprint sensor detected (or unsupported browser). Use PIN instead.';
+        } else if (credId) {
+          statusEl.textContent = 'Face / Fingerprint is enabled on this device.';
+        } else {
+          statusEl.textContent = 'Ready to set up Face / Fingerprint unlock.';
+        }
+      }
+    }
+
+    async function registerBiometric() {
+      if (!biometricHardwareSupported) {
+        alert('This device/browser does not have a supported Face ID or fingerprint sensor.');
+        return;
+      }
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'Ominat Tindahan AI' },
+            user: {
+              id: userId,
+              name: 'ominat-store-owner',
+              displayName: 'Ominat Store Owner'
+            },
+            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required'
+            },
+            timeout: 60000
+          }
+        });
+        if (cred && cred.rawId) {
+          const b64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          localStorage.setItem(BIOMETRIC_CRED_KEY, b64);
+          updateBiometricUI();
+          alert('Face / Fingerprint unlock enabled!');
+        }
+      } catch (err) {
+        alert('Could not enable biometrics: ' + (err.message || err));
+      }
+    }
+
+    function disableBiometric() {
+      localStorage.removeItem(BIOMETRIC_CRED_KEY);
+      updateBiometricUI();
+      alert('Face / Fingerprint unlock disabled.');
+    }
+
+    async function unlockWithBiometric() {
+      const b64 = localStorage.getItem(BIOMETRIC_CRED_KEY);
+      if (!b64 || !biometricHardwareSupported) return;
+      try {
+        const rawId = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{ id: rawId, type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        sessionUnlocked = true;
+        markActive();
+        document.getElementById('pin-gate').classList.add('hidden');
+        document.getElementById('pin-error').classList.add('hidden');
+      } catch {
+        // User canceled or verification failed; keep PIN fallback visible
+      }
+    }
+
+    function requestPinResetDay() {
+      const entered = prompt('Enter Family PIN to reset today\'s sales log:');
+      if (entered === null) return;
+      if (entered.trim() === getFamilyPin()) {
+        salesLog = [];
+        saveSalesLog();
+        renderSalesLog();
+        alert('Today\'s sales log has been reset.');
+      } else {
+        alert('Incorrect PIN.');
+      }
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(STORAGE_KEYS.theme) || 'light';
+      applyTheme(saved);
+    }
+
+    function applyTheme(mode) {
+      const root = document.documentElement;
+      if (mode === 'dark') {
+        root.classList.add('dark');
+        document.getElementById('theme-icon').innerHTML = '&#9728;';
+      } else {
+        root.classList.remove('dark');
+        document.getElementById('theme-icon').innerHTML = '&#9790;';
+      }
+      localStorage.setItem(STORAGE_KEYS.theme, mode);
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(isDark ? 'light' : 'dark');
+    }
+
+    function switchTab(tab) {
+      markActive();
+      ['prices', 'camera', 'basket'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          sec.classList.remove('tab-hidden');
+          nav.classList.remove('text-slate-500', 'dark:text-slate-400');
+          nav.classList.add('text-amber-500', 'font-semibold');
+        } else {
+          sec.classList.add('tab-hidden');
+          nav.classList.remove('text-amber-500', 'font-semibold');
+          nav.classList.add('text-slate-500', 'dark:text-slate-400');
+        }
+      });
+      if (tab === 'basket') {
+        checkDailyAutoReset();
+        renderBasket();
+        renderSalesLog();
+      }
+    }
+
+    function setScanMode(mode) {
+      const isSingle = mode === 'single';
+      document.getElementById('scan-single-panel').classList.toggle('tab-hidden', !isSingle);
+      document.getElementById('scan-bulk-panel').classList.toggle('tab-hidden', isSingle);
+      document.getElementById('mode-single-btn').className = isSingle
+        ? 'rounded-xl bg-white dark:bg-slate-900 py-2 text-xs font-semibold shadow-sm'
+        : 'rounded-xl py-2 text-xs font-semibold text-slate-600 dark:text-slate-300';
+      document.getElementById('mode-bulk-btn').className = !isSingle
+        ? 'rounded-xl bg-white dark:bg-slate-900 py-2 text-xs font-semibold shadow-sm'
+        : 'rounded-xl py-2 text-xs font-semibold text-slate-600 dark:text-slate-300';
+    }
+
+    function renderCategories() {
+      const cats = ['All', ...new Set(items.map(i => i.category || 'General'))];
+      const container = document.getElementById('category-pills');
+      container.innerHTML = cats.map(c => {
+        const active = c === selectedCategory;
+        return `<button onclick="selectCategory('${escapeHtml(c)}')" class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+          active
+            ? 'bg-amber-500 text-white'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+        }">${escapeHtml(c)}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderInventory();
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const filtered = items.filter(item => {
+        const matchCat = selectedCategory === 'All' || (item.category || 'General') === selectedCategory;
+        const matchQ = !q || item.name.toLowerCase().includes(q) || (item.category || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const list = document.getElementById('inventory-list');
+      if (!filtered.length) {
+        list.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">No matching items found.</div>`;
+      } else {
+        list.innerHTML = filtered.map(item => `
+          <div class="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-sm">
+            <div class="min-w-0">
+              <span class="inline-block rounded-md bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                ${escapeHtml(item.category || 'General')}
+              </span>
+              <p class="mt-1 truncate text-sm font-bold">${escapeHtml(item.name)}</p>
+              <p class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">${formatPeso(item.price)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="addToBasket('${item.id}')" class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 font-bold">+</button>
+              <button onclick="openItemModal('${item.id}')" class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs">&#9998;</button>
+              <button onclick="deleteItem('${item.id}')" class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 text-xs">&#128465;</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('itemCountLabel').textContent = `${items.length} items stored`;
+    }
+
+    function openItemModal(id = null) {
+      const modal = document.getElementById('item-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      if (id) {
+        const item = items.find(i => i.id === id);
+        if (!item) return;
+        document.getElementById('item-modal-title').textContent = 'Edit Item';
+        document.getElementById('edit-item-id').value = item.id;
+        document.getElementById('item-name').value = item.name;
+        document.getElementById('item-price').value = item.price;
+        document.getElementById('item-category').value = item.category || 'General';
+        document.getElementById('item-barcode').value = item.barcode || '';
+      } else {
+        document.getElementById('item-modal-title').textContent = 'Add Item';
+        document.getElementById('edit-item-id').value = '';
+        document.getElementById('item-name').value = '';
+        document.getElementById('item-price').value = '';
+        document.getElementById('item-category').value = 'General';
+        document.getElementById('item-barcode').value = '';
+      }
+    }
+
+    function closeItemModal() {
+      stopModalBarcodeScan();
+      const modal = document.getElementById('item-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveItemFromModal() {
+      const id = document.getElementById('edit-item-id').value;
+      const name = document.getElementById('item-name').value.trim();
+      const price = parseFloat(document.getElementById('item-price').value);
+      const category = document.getElementById('item-category').value.trim() || 'General';
+      const barcode = document.getElementById('item-barcode').value.trim();
+      if (!name || isNaN(price) || price < 0) return alert('Enter a valid item name and price.');
+
+      if (id) {
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) items[idx] = { ...items[idx], name, price, category, barcode };
+      } else {
+        const existingByBarcode = barcode ? findItemByBarcode(barcode) : null;
+        if (existingByBarcode) {
+          const updateExisting = confirm(
+            `Barcode ${barcode} is already linked to "${existingByBarcode.name}" (${formatPeso(existingByBarcode.price)}).\n\nOK = Update its price/category, Cancel = Add as a separate item.`
+          );
+          if (updateExisting) {
+            existingByBarcode.name = name;
+            existingByBarcode.price = price;
+            existingByBarcode.category = category;
+          } else {
+            items.unshift({ id: String(Date.now()), name, price, category, barcode });
+          }
+        } else {
+          items.unshift({ id: String(Date.now()), name, price, category, barcode });
+        }
+      }
+
+      saveItems();
+      renderCategories();
+      renderInventory();
+      closeItemModal();
+    }
+
+    function deleteItem(id) {
+      if (!confirm('Delete this item?')) return;
+      items = items.filter(i => i.id !== id);
+      saveItems();
+      renderCategories();
+      renderInventory();
+    }
+
+    function deleteAllItems() {
+      if (!items.length) return;
+      const entered = prompt('Enter Family PIN to DELETE ALL store items:');
+      if (entered === null) return;
+      if (entered.trim() !== getFamilyPin()) return alert('Incorrect PIN.');
+      if (!confirm(`Are you sure you want to delete all ${items.length} items?`)) return;
+      items = [];
+      saveItems();
+      selectedCategory = 'All';
+      renderCategories();
+      renderInventory();
+    }
+
+    function exportJSONBackup() {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ominat-prices-${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error('Invalid format');
+          items = parsed.map((x, idx) => ({
+            id: String(x.id || Date.now() + idx),
+            name: String(x.name || 'Unnamed Item'),
+            price: Number(x.price) || 0,
+            category: String(x.category || 'General')
+          }));
+          saveItems();
+          renderCategories();
+          renderInventory();
+          alert(`Imported ${items.length} items.`);
+        } catch {
+          alert('Could not read JSON backup file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function addToBasket(id) {
+      markActive();
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const existing = basket.find(b => b.id === id);
+      if (existing) existing.qty += 1;
+      else basket.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      saveBasket();
+      renderBasket();
+    }
+
+    function changeBasketQty(id, delta) {
+      const idx = basket.findIndex(b => b.id === id);
+      if (idx === -1) return;
+      basket[idx].qty += delta;
+      if (basket[idx].qty <= 0) basket.splice(idx, 1);
+      saveBasket();
+      renderBasket();
+    }
+
+    function clearBasket() {
+      basket = [];
+      document.getElementById('cash-received').value = '';
+      saveBasket();
+      renderBasket();
+    }
+
+    function setCash(amount) {
+      document.getElementById('cash-received').value = amount;
+      calculateSukli();
+    }
+
+    function getBasketTotal() {
+      return basket.reduce((sum, b) => sum + Number(b.price) * Number(b.qty), 0);
+    }
+
+    function calculateSukli() {
+      const total = getBasketTotal();
+      const cash = parseFloat(document.getElementById('cash-received').value) || 0;
+      const change = Math.max(0, cash - total);
+      document.getElementById('sukli-change').textContent = formatPeso(change);
+    }
+
+    function renderBasket() {
+      const list = document.getElementById('basket-items');
+      if (!basket.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Basket is empty. Tap + on any item in Store Prices.</p>`;
+      } else {
+        list.innerHTML = basket.map(b => `
+          <div class="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2.5">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold">${escapeHtml(b.name)}</p>
+              <p class="text-xs text-slate-500">${formatPeso(b.price)} each</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="changeBasketQty('${b.id}', -1)" class="h-7 w-7 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">-</button>
+              <span class="text-sm font-bold">${b.qty}</span>
+              <button onclick="changeBasketQty('${b.id}', 1)" class="h-7 w-7 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const total = getBasketTotal();
+      document.getElementById('basket-total').textContent = formatPeso(total);
+      calculateSukli();
+
+      const count = basket.reduce((s, b) => s + b.qty, 0);
+      const badge = document.getElementById('basketBadge');
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function recordSaleToLog() {
+      checkDailyAutoReset();
+      if (!basket.length) return alert('Add items to the basket first.');
+      const now = new Date();
+      const total = getBasketTotal();
+      const cash = parseFloat(document.getElementById('cash-received').value) || total;
+      const sukli = Math.max(0, cash - total);
+
+      salesLog.unshift({
+        id: String(Date.now()),
+        date: formatReadableDate(now),
+        time: formatReadableTime(now),
+        items: basket.map(b => ({ name: b.name, price: b.price, qty: b.qty })),
+        total,
+        cash,
+        sukli
+      });
+
+      saveSalesLog();
+      clearBasket();
+      renderSalesLog();
+    }
+
+    function renderSalesLog() {
+      const container = document.getElementById('sales-log-list');
+      const total = salesLog.reduce((sum, s) => sum + Number(s.total || 0), 0);
+      document.getElementById('daily-sales-total').textContent = formatPeso(total);
+      document.getElementById('sales-count').textContent = salesLog.length;
+
+      if (!salesLog.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">No completed sales stacked today yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = salesLog.map((s, idx) => `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3 text-xs space-y-1.5">
+          <div class="flex items-center justify-between font-bold">
+            <span>Sale #${salesLog.length - idx} • ${escapeHtml(s.date)} • ${escapeHtml(s.time)}</span>
+            <span class="text-emerald-600 dark:text-emerald-400">${formatPeso(s.total)}</span>
+          </div>
+          <ul class="space-y-0.5 text-slate-600 dark:text-slate-300">
+            ${s.items.map(it => `<li>${it.qty}x ${escapeHtml(it.name)} — ${formatPeso(it.price * it.qty)}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+    }
+
+    function pdfEscapeText(str) {
+      return String(str ?? '')
+        .replace(/₱/g, 'PHP ')
+        .replace(/•/g, '-')
+        .replace(/—/g, '-')
+        .replace(/–/g, '-')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+    }
+
+    function buildSimplePdfBlob(filename, title, subtitle, lines) {
+      const pageWidth = 612;
+      const pageHeight = 792;
+      const marginX = 48;
+      const topY = 744;
+      const bottomY = 56;
+      const lineHeight = 16;
+
+      const wrappedLines = [];
+      for (const raw of lines) {
+        const text = String(raw ?? '');
+        const maxChars = 86;
+        if (text.length <= maxChars) {
+          wrappedLines.push(text);
+        } else {
+          let rest = text;
+          while (rest.length > maxChars) {
+            let cut = rest.lastIndexOf(' ', maxChars);
+            if (cut <= 20) cut = maxChars;
+            wrappedLines.push(rest.slice(0, cut));
+            rest = rest.slice(cut).trimStart();
+          }
+          if (rest) wrappedLines.push(rest);
+        }
+      }
+
+      const linesPerPage = Math.max(1, Math.floor((topY - 46 - bottomY) / lineHeight));
+      const pages = [];
+      for (let i = 0; i < wrappedLines.length; i += linesPerPage) {
+        pages.push(wrappedLines.slice(i, i + linesPerPage));
+      }
+      if (!pages.length) pages.push(['(No records)']);
+
+      const objects = [];
+      const catalogObjNum = 1;
+      const pagesObjNum = 2;
+      const fontObjNum = 3;
+      const pageObjNums = [];
+      const contentObjNums = [];
+
+      let nextObj = 4;
+      for (let p = 0; p < pages.length; p++) {
+        pageObjNums.push(nextObj++);
+        contentObjNums.push(nextObj++);
+      }
+
+      objects.push(`${catalogObjNum} 0 obj << /Type /Catalog /Pages ${pagesObjNum} 0 R >> endobj`);
+      objects.push(`${pagesObjNum} 0 obj << /Type /Pages /Kids [${pageObjNums.map(n => `${n} 0 R`).join(' ')}] /Count ${pageObjNums.length} >> endobj`);
+      objects.push(`${fontObjNum} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj`);
+
+      pages.forEach((pageLines, idx) => {
+        const pageNum = pageObjNums[idx];
+        const contentNum = contentObjNums[idx];
+
+        const cmds = ['BT'];
+        cmds.push(`/F1 15 Tf ${marginX} ${topY} Td (${pdfEscapeText(title)}) Tj`);
+        if (subtitle) {
+          cmds.push(`/F1 10 Tf 0 -20 Td (${pdfEscapeText(subtitle)}) Tj`);
+          cmds.push(`/F1 10 Tf 0 -24 Td`);
+        } else {
+          cmds.push(`/F1 10 Tf 0 -28 Td`);
+        }
+
+        pageLines.forEach((line, lineIdx) => {
+          const stepY = lineIdx === 0 ? 0 : -lineHeight;
+          cmds.push(`0 ${stepY} Td (${pdfEscapeText(line)}) Tj`);
+        });
+        cmds.push('ET');
+
+        const stream = cmds.join('\n');
+        const streamLen = new TextEncoder().encode(stream).length;
+
+        objects.push(
+          `${pageNum} 0 obj << /Type /Page /Parent ${pagesObjNum} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] ` +
+          `/Resources << /Font << /F1 ${fontObjNum} 0 R >> >> /Contents ${contentNum} 0 R >> endobj`
+        );
+        objects.push(
+          `${contentNum} 0 obj << /Length ${streamLen} >> stream\n${stream}\nendstream endobj`
+        );
+      });
+
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      for (const obj of objects) {
+        offsets.push(new TextEncoder().encode(pdf).length);
+        pdf += obj + '\n';
+      }
+
+      const xrefStart = new TextEncoder().encode(pdf).length;
+      pdf += `xref\n0 ${objects.length + 1}\n`;
+      pdf += '0000000000 65535 f \n';
+      for (let i = 1; i < offsets.length; i++) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+      }
+      pdf += `trailer << /Size ${objects.length + 1} /Root ${catalogObjNum} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function exportPriceListPDF() {
+      const lines = items.length
+        ? items.map((it, i) => `${i + 1}. ${it.name} - PHP ${Number(it.price || 0).toFixed(2)}`)
+        : ['No items in Store Prices.'];
+      buildSimplePdfBlob(
+        `ominat-price-list-${getTodayKey()}.pdf`,
+        'Price List',
+        '',
+        lines
+      );
+    }
+
+    function exportSalesPDF() {
+      const total = salesLog.reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const lines = [];
+      if (!salesLog.length) {
+        lines.push('No completed sales stacked today.');
+      } else {
+        salesLog.forEach((s, i) => {
+          const itemSummary = (s.items || []).map(it => `${it.qty}x ${it.name} (PHP ${(it.price * it.qty).toFixed(2)})`).join(', ');
+          lines.push(`Sale #${salesLog.length - i} [${s.time}] - PHP ${Number(s.total || 0).toFixed(2)}`);
+          lines.push(`   Items: ${itemSummary}`);
+        });
+        lines.push('');
+        lines.push(`Grand Total: PHP ${total.toFixed(2)}`);
+      }
+      buildSimplePdfBlob(
+        `ominat-sales-${getTodayKey()}.pdf`,
+        'Ominat Tindahan AI - Daily Sales Report',
+        `Date: ${formatReadableDate()} | Sales: ${salesLog.length} | Total: PHP ${total.toFixed(2)}`,
+        lines
+      );
+    }
+
+    async function toggleCamera() {
+      const video = document.getElementById('camera-video');
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+        video.classList.add('hidden');
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = cameraStream;
+        video.classList.remove('hidden');
+      } catch {
+        alert('Camera permission blocked or unavailable.');
+      }
+    }
+
+    let barcodeTimer = null;
+
+    function findItemByBarcode(code) {
+      const clean = String(code || '').trim();
+      if (!clean) return null;
+      return items.find(i => String(i.barcode || '').trim() === clean) || null;
+    }
+
+    async function runSingleScan() {
+      const hint = (document.getElementById('single-hint-input').value || '').trim();
+      const box = document.getElementById('single-scan-result');
+      const video = document.getElementById('camera-video');
+      const canvas = document.getElementById('camera-canvas');
+      const apiKey = localStorage.getItem(STORAGE_KEYS.geminiKey) || '';
+
+      const directMatch = findItemByBarcode(hint)
+        || (hint ? items.find(i => i.name.toLowerCase().includes(hint.toLowerCase())) : null);
+
+      if (directMatch) {
+        box.innerHTML = `Matched <strong>${escapeHtml(directMatch.name)}</strong> (${formatPeso(directMatch.price)}) — <button onclick="addToBasket('${directMatch.id}');switchTab('basket');" class="underline font-semibold text-emerald-600">Add to Basket</button>`;
+        return;
+      }
+
+      if (cameraStream && video && canvas && video.readyState >= 2 && apiKey) {
+        box.textContent = 'Analyzing camera frame with Gemini...';
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 360;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const base64 = canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+
+        const catalog = items.map(i => ({ id: i.id, name: i.name, price: i.price, barcode: i.barcode || '' }));
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    {
+                      text: `Identify the product in this photo and pick the best matching id from this store catalog. Return ONLY JSON like {"id":"...","label":"..."} or {"id":null,"label":"unknown"}. Hint: "${hint}". Catalog: ${JSON.stringify(catalog)}`
+                    },
+                    { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+                  ]
+                }]
+              })
+            }
+          );
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            box.innerHTML = `API Error: <strong>${escapeHtml(data?.error?.message || res.statusText || 'Request failed')}</strong>`;
+            return;
+          }
+          const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+          if (!raw) {
+            box.innerHTML = `AI returned an empty reply. Hold the item steady and try again.`;
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          const aiMatch = parsed?.id ? items.find(i => String(i.id) === String(parsed.id)) : null;
+
+          if (aiMatch) {
+            box.innerHTML = `AI Matched <strong>${escapeHtml(aiMatch.name)}</strong> (${formatPeso(aiMatch.price)}) — <button onclick="addToBasket('${aiMatch.id}');switchTab('basket');" class="underline font-semibold text-emerald-600">Add to Basket</button>`;
+            return;
+          }
+          box.innerHTML = `Detected <strong>${escapeHtml(parsed?.label || 'unknown item')}</strong> — not in your store list yet.`;
+          return;
+        } catch (err) {
+          box.innerHTML = `AI Error: <strong>${escapeHtml(err.message || err)}</strong>`;
+          return;
+        }
+      }
+
+      box.innerHTML = `No match found${hint ? ` for "<strong>${escapeHtml(hint)}</strong>"` : ''}. Turn on the camera + add a Gemini key in Settings, or type a name/barcode.`;
+    }
+
+    let modalBarcodeStream = null;
+    let modalBarcodeTimer = null;
+
+    function stopModalBarcodeScan() {
+      if (modalBarcodeTimer) {
+        clearInterval(modalBarcodeTimer);
+        modalBarcodeTimer = null;
+      }
+      if (modalBarcodeStream) {
+        modalBarcodeStream.getTracks().forEach(t => t.stop());
+        modalBarcodeStream = null;
+      }
+      const wrap = document.getElementById('modal-barcode-camera-wrap');
+      if (wrap) wrap.classList.add('hidden');
+    }
+
+    async function scanBarcodeForModal() {
+      const barcodeInput = document.getElementById('item-barcode');
+      const statusEl = document.getElementById('modal-barcode-status');
+      const wrap = document.getElementById('modal-barcode-camera-wrap');
+      const video = document.getElementById('modal-barcode-video');
+
+      stopModalBarcodeScan();
+
+      if (!('BarcodeDetector' in window)) {
+        const manual = prompt('BarcodeDetector is not supported here. Type or paste barcode:');
+        if (!manual) return;
+        const clean = manual.trim();
+        barcodeInput.value = clean;
+        const hit = findItemByBarcode(clean);
+        if (hit && !document.getElementById('edit-item-id').value) {
+          if (!document.getElementById('item-name').value.trim()) document.getElementById('item-name').value = hit.name;
+          if (!document.getElementById('item-price').value.trim()) document.getElementById('item-price').value = hit.price;
+          if (!document.getElementById('item-category').value.trim() || document.getElementById('item-category').value.trim() === 'General') {
+            document.getElementById('item-category').value = hit.category || 'General';
+          }
+        }
+        return;
+      }
+
+      try {
+        modalBarcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = modalBarcodeStream;
+        wrap.classList.remove('hidden');
+        statusEl.textContent = 'Point camera at barcode...';
+
+        const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] });
+        modalBarcodeTimer = setInterval(async () => {
+          if (!modalBarcodeStream || video.readyState < 2) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length) {
+              const rawValue = String(codes[0].rawValue || '').trim();
+              if (!rawValue) return;
+              stopModalBarcodeScan();
+              barcodeInput.value = rawValue;
+
+              const hit = findItemByBarcode(rawValue);
+              const isEditing = Boolean(document.getElementById('edit-item-id').value);
+              if (hit && !isEditing) {
+                document.getElementById('edit-item-id').value = hit.id;
+                document.getElementById('item-modal-title').textContent = 'Edit Matched Item';
+                document.getElementById('item-name').value = hit.name;
+                document.getElementById('item-price').value = hit.price;
+                document.getElementById('item-category').value = hit.category || 'General';
+                alert(`Found existing item: ${hit.name} (${formatPeso(hit.price)}). You can update its price or save.`);
+              }
+            }
+          } catch {
+            // Ignore transient frame errors
+          }
+        }, 450);
+      } catch {
+        alert('Camera permission blocked or unavailable.');
+      }
+    }
+
+    function stopBarcodeScan() {
+      if (barcodeTimer) {
+        clearInterval(barcodeTimer);
+        barcodeTimer = null;
+      }
+      const btn = document.getElementById('barcode-scan-btn');
+      if (btn) btn.textContent = 'Scan Barcode';
+    }
+
+    function linkBarcodeToItem(code) {
+      const clean = String(code || '').trim();
+      if (!clean || !items.length) return;
+      const summary = items.slice(0, 20).map((it, idx) => `${idx + 1}. ${it.name} (${formatPeso(it.price)})`).join('\n');
+      const pick = prompt(`Barcode ${clean} not linked yet.\nEnter item # to link:\n${summary}`);
+      if (!pick) return;
+      const idx = parseInt(pick, 10) - 1;
+      if (isNaN(idx) || idx < 0 || idx >= Math.min(items.length, 20)) return alert('Invalid number.');
+      items[idx].barcode = clean;
+      saveItems();
+      renderInventory();
+      document.getElementById('single-scan-result').innerHTML =
+        `Linked barcode <strong>${escapeHtml(clean)}</strong> to <strong>${escapeHtml(items[idx].name)}</strong> (${formatPeso(items[idx].price)}).`;
+    }
+
+    async function toggleBarcodeScan() {
+      const box = document.getElementById('single-scan-result');
+      if (barcodeTimer) {
+        stopBarcodeScan();
+        box.textContent = 'Barcode scan stopped.';
+        return;
+      }
+
+      if (!('BarcodeDetector' in window)) {
+        const manual = prompt('BarcodeDetector is not supported in this browser. Enter barcode manually:');
+        if (!manual) return;
+        const hit = findItemByBarcode(manual);
+        if (hit) {
+          box.innerHTML = `Barcode <strong>${escapeHtml(manual)}</strong> -> <strong>${escapeHtml(hit.name)}</strong> (${formatPeso(hit.price)}) — <button onclick="addToBasket('${hit.id}');switchTab('basket');" class="underline font-semibold text-emerald-600">Add to Basket</button>`;
+        } else {
+          linkBarcodeToItem(manual);
+        }
+        return;
+      }
+
+      if (!cameraStream) {
+        await toggleCamera();
+        if (!cameraStream) return;
+      }
+
+      const video = document.getElementById('camera-video');
+      const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] });
+      const btn = document.getElementById('barcode-scan-btn');
+      if (btn) btn.textContent = 'Stop Barcode Scan';
+      box.textContent = 'Point camera at a product barcode...';
+
+      barcodeTimer = setInterval(async () => {
+        if (!cameraStream || video.readyState < 2) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length) {
+            const rawValue = String(codes[0].rawValue || '').trim();
+            if (!rawValue) return;
+            stopBarcodeScan();
+            const hit = findItemByBarcode(rawValue);
+            if (hit) {
+              box.innerHTML = `Barcode <strong>${escapeHtml(rawValue)}</strong> -> <strong>${escapeHtml(hit.name)}</strong> (${formatPeso(hit.price)}) — <button onclick="addToBasket('${hit.id}');switchTab('basket');" class="underline font-semibold text-emerald-600">Add to Basket</button>`;
+            } else {
+              box.innerHTML = `Scanned <strong>${escapeHtml(rawValue)}</strong> (not in store yet). <button onclick="linkBarcodeToItem('${escapeHtml(rawValue)}')" class="underline font-semibold text-amber-600">Link to Item</button>`;
+            }
+          }
+        } catch {
+          // Ignore transient frame errors while scanning
+        }
+      }, 450);
+    }
+
+    function handleBulkFile(event) {
+      bulkUploadedFile = event.target.files?.[0] || null;
+      if (bulkUploadedFile) {
+        document.getElementById('bulk-text-input').placeholder = `Selected file: ${bulkUploadedFile.name} (tap Extract with Gemini AI or paste lines below)`;
+      }
+    }
+
+    function parseBulkTextFallback() {
+      const raw = document.getElementById('bulk-text-input').value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = lines.map(line => {
+        const parts = line.split('|').map(p => p.trim());
+        const name = parts[0] || line;
+
+        let price = 0;
+        if (parts.length >= 2) {
+          const cleanedPart = parts[1].replace(/[^\d.]/g, '');
+          if (cleanedPart) price = parseFloat(cleanedPart) || 0;
+        }
+        if (!price) {
+          const matches = [...line.matchAll(/(?:₱|php\s*)?(\d[\d,]*(?:\.\d{1,2})?)/gi)];
+          for (let i = matches.length - 1; i >= 0; i--) {
+            const candidate = matches[i][1].replace(/,/g, '');
+            const after = line.slice(matches[i].index + matches[i][0].length);
+            if (/^\s*(?:kg|kls?|sack|sacks)\b/i.test(after)) continue;
+            const val = parseFloat(candidate);
+            if (!isNaN(val) && val > 0) {
+              price = val;
+              break;
+            }
+          }
+        }
+
+        const category = parts[2] || 'General';
+        return { name, price, category };
+      });
+      renderBulkReview(parsed);
+    }
+
+    async function parseBulkWithGemini() {
+      const apiKey = localStorage.getItem(STORAGE_KEYS.geminiKey) || '';
+      const text = document.getElementById('bulk-text-input').value || '';
+      if (!apiKey) {
+        alert('No Gemini API key saved in Settings. Using local line parser instead.');
+        return parseBulkTextFallback();
+      }
+      const parts = [{
+        text: 'Extract all store items, prices in PHP (number only), and category from this input. Return ONLY a JSON array of objects with keys: name, price, category.\n' + text
+      }];
+      if (bulkUploadedFile) {
+        const base64 = await fileToBase64(bulkUploadedFile);
+        parts.push({ inline_data: { mime_type: bulkUploadedFile.type || 'application/octet-stream', data: base64 } });
+      }
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        const cleanJson = rawText.replace(/```json|```/g, '').trim();
+        const arr = JSON.parse(cleanJson);
+        renderBulkReview(Array.isArray(arr) ? arr : []);
+      } catch {
+        alert('Gemini extraction failed; falling back to local line parser.');
+        parseBulkTextFallback();
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderBulkReview(list) {
+      bulkDraftItems = list.map((x, i) => ({
+        name: String(x.name || `Item ${i + 1}`),
+        price: Number(x.price) || 0,
+        category: String(x.category || 'General')
+      }));
+      const area = document.getElementById('bulk-review-area');
+      const wrap = document.getElementById('bulk-review-list');
+      area.classList.remove('hidden');
+      wrap.innerHTML = bulkDraftItems.map((it, idx) => `
+        <div class="grid grid-cols-12 gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 p-2 text-xs">
+          <input value="${escapeHtml(it.name)}" onchange="bulkDraftItems[${idx}].name=this.value" class="col-span-6 rounded-lg border px-2 py-1 bg-white dark:bg-slate-900" />
+          <input type="number" step="0.01" value="${it.price}" onchange="bulkDraftItems[${idx}].price=parseFloat(this.value)||0" class="col-span-3 rounded-lg border px-2 py-1 bg-white dark:bg-slate-900" />
+          <input value="${escapeHtml(it.category)}" onchange="bulkDraftItems[${idx}].category=this.value" class="col-span-3 rounded-lg border px-2 py-1 bg-white dark:bg-slate-900" />
+        </div>
+      `).join('');
+    }
+
+    function saveBulkReviewItems() {
+      if (!bulkDraftItems.length) return;
+      bulkDraftItems.forEach(draft => {
+        const existing = items.find(i => i.name.toLowerCase() === draft.name.toLowerCase());
+        if (existing) {
+          existing.price = draft.price;
+          existing.category = draft.category || existing.category;
+        } else {
+          items.unshift({ id: String(Date.now() + Math.random()), ...draft });
+        }
+      });
+      saveItems();
+      renderCategories();
+      renderInventory();
+      document.getElementById('bulk-review-area').classList.add('hidden');
+      alert(`Saved ${bulkDraftItems.length} items to Store Prices.`);
+      checkBiometricAvailability();
+      switchTab('prices');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settings-pin').value = getFamilyPin();
+      document.getElementById('settings-lock-mins').value = localStorage.getItem(STORAGE_KEYS.lockMins) || '30';
+      document.getElementById('settings-gemini-key').value = localStorage.getItem(STORAGE_KEYS.geminiKey) || '';
+      document.getElementById('settings-firebase-project').value = localStorage.getItem(STORAGE_KEYS.firebaseProject) || '';
+      const m = document.getElementById('settings-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const m = document.getElementById('settings-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveSettings() {
+      const pin = document.getElementById('settings-pin').value.trim();
+      if (pin.length < 4) return alert('PIN must be at least 4 digits.');
+      localStorage.setItem(STORAGE_KEYS.pin, pin);
+      const mins = parseInt(document.getElementById('settings-lock-mins').value, 10);
+      localStorage.setItem(STORAGE_KEYS.lockMins, String(isNaN(mins) || mins < 1 ? 30 : mins));
+      localStorage.setItem(STORAGE_KEYS.geminiKey, document.getElementById('settings-gemini-key').value.trim());
+      const fbProj = document.getElementById('settings-firebase-project').value.trim();
+      localStorage.setItem(STORAGE_KEYS.firebaseProject, fbProj);
+      document.getElementById('sync-badge').textContent = fbProj ? `Firebase: ${fbProj}` : 'Local Mode';
+      markActive();
+      closeSettingsModal();
+      alert('Settings saved.');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    ['click', 'keydown', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, () => {
+        if (document.getElementById('pin-gate').classList.contains('hidden')) {
+          markActive();
+        }
+      }, { passive: true });
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      applyBrandLogo(localStorage.getItem(STORAGE_KEYS.brandLogo) || '');
+      loadState();
+      checkPinOnLoad();
+      const fbProj = localStorage.getItem(STORAGE_KEYS.firebaseProject) || '';
+      if (fbProj) document.getElementById('sync-badge').textContent = `Firebase: ${fbProj}`;
+      renderCategories();
+      renderInventory();
+      renderBasket();
+      renderSalesLog();
+      switchTab('prices');
+    });
+  </script>
+</body>
+</html>
